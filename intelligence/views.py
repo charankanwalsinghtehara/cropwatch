@@ -34,15 +34,7 @@ from .ai_inference import (
 def home(request):
     index = settings.BASE_DIR / "frontend" / "dist" / "index.html"
     if index.exists():
-        response = FileResponse(index.open("rb"), content_type="text/html")
-        response.set_cookie(
-            "csrftoken",
-            get_token(request),
-            httponly=False,
-            secure=True,
-            samesite="None",
-        )
-        return response
+        return FileResponse(index.open("rb"), content_type="text/html")
 
     return JsonResponse({
         "error": "React build not found. Run npm run build --prefix frontend."
@@ -57,30 +49,18 @@ def react_app(request, path=""):
     return home(request)
 
 
+@ensure_csrf_cookie
 def csrf_token(request):
-    """
-    Return a CSRF token to the separate React frontend.
-    The frontend must send this token in the X-CSRFToken header
-    when making POST, PUT, PATCH, or DELETE requests.
-    """
-    response = JsonResponse({
+    return JsonResponse({
         "csrfToken": get_token(request)
     })
-    response.set_cookie(
-        "csrftoken",
-        get_token(request),
-        httponly=False,
-        secure=True,
-        samesite="None",
-    )
-    return response
 
 
 def auth_status(request):
     user = request.user
     profile = getattr(user, "farmer_profile", None) if user.is_authenticated else None
 
-    response = JsonResponse({
+    return JsonResponse({
         "authenticated": user.is_authenticated,
         "username": user.username if user.is_authenticated else "",
         "is_staff": user.is_staff if user.is_authenticated else False,
@@ -95,16 +75,6 @@ def auth_status(request):
             "village": profile.village if profile else "",
         } if profile else None,
     })
-
-    response.set_cookie(
-        "csrftoken",
-        get_token(request),
-        httponly=False,
-        secure=True,
-        samesite="None",
-    )
-
-    return response
 
 
 @require_http_methods(["POST"])
@@ -573,6 +543,9 @@ def fields_api(request):
             } for f in fields]
         })
 
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+
     import json
 
     try:
@@ -589,7 +562,7 @@ def fields_api(request):
     hectares = polygon_area_hectares(boundary["coordinates"][0])
 
     field = Field.objects.create(
-        farmer=request.user if request.user.is_authenticated else None,
+        farmer=request.user,
         field_name=data.get("field_name", "").strip() or "Untitled field",
         crop_type=data.get("crop_type", "").strip(),
         boundary_geojson=boundary,
@@ -616,6 +589,12 @@ def fields_api(request):
 @require_http_methods(["PATCH", "DELETE"])
 def field_detail_api(request, field_id):
     field = get_object_or_404(Field, id=field_id)
+
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
+
+    if field.farmer != request.user and not request.user.is_staff:
+        return JsonResponse({"error": "Access denied."}, status=403)
 
     if request.method == "DELETE":
         field.delete()
@@ -684,6 +663,8 @@ def crop_scans_api(request):
 
         if request.user.is_authenticated:
             scans = scans.filter(farmer=request.user)
+        else:
+            scans = scans.none()
 
         return JsonResponse({
             "scans": [{
@@ -696,6 +677,9 @@ def crop_scans_api(request):
                 "created_at": s.created_at.isoformat(),
             } for s in scans[:100]]
         })
+
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required."}, status=401)
 
     image = request.FILES.get("image")
 
@@ -718,10 +702,13 @@ def crop_scans_api(request):
     field = None
 
     if request.POST.get("field"):
-        field = Field.objects.filter(id=request.POST["field"]).first()
+        field = Field.objects.filter(
+            id=request.POST["field"],
+            farmer=request.user,
+        ).first()
 
     scan = CropScan.objects.create(
-        farmer=request.user if request.user.is_authenticated else None,
+        farmer=request.user,
         field=field,
         crop_type=request.POST.get("crop_type", "").strip(),
         symptoms=request.POST.get("symptoms", "").strip(),
@@ -1300,6 +1287,9 @@ def review_report(request, report_id):
 
 @require_http_methods(["POST"])
 def clear_demo(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        return JsonResponse({"error": "Officer authentication required."}, status=403)
+
     from django.core.management import call_command
 
     call_command("clear_cropwatch_demo")
@@ -1309,6 +1299,9 @@ def clear_demo(request):
 
 @require_http_methods(["POST"])
 def seed_demo(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        return JsonResponse({"error": "Officer authentication required."}, status=403)
+
     from django.core.management import call_command
 
     call_command("seed_cropwatch_demo")
