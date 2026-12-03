@@ -1,0 +1,23 @@
+{
+  "name": "cropwatch",
+  "version": "1.0.0",
+  "description": "Community Pest & Disease Intelligence Network prototype built with Django, Leaflet, Browser speech APIs, MediaRecorder and local browser storage.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/charankanwalsinghtehara/cropwatch.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/charankanwalsinghtehara/cropwatch/issues"
+  },
+  "homepage": "https://github.com/charankanwalsinghtehara/cropwatch#readme",
+  "dependencies": {
+    "leaflet": "^2.0.0-beta.5"
+  }
+}
