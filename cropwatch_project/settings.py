@@ -1,4 +1,6 @@
+import os
 from pathlib import Path
+from urllib.parse import urlparse
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-zci8%0x8h6xi(gm3x)a+(s_c+ng2j55*yl@rkkp*vg_jq#$1=4'
 DEBUG = True
@@ -10,6 +12,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'intelligence',
 ]
 MIDDLEWARE = [
@@ -37,12 +40,37 @@ TEMPLATES = [
     },
 ]
 WSGI_APPLICATION = 'cropwatch_project.wsgi.application'
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+database_url = os.getenv("DATABASE_URL", "").strip()
+if database_url:
+    parsed = urlparse(database_url)
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": parsed.path.lstrip("/") or os.getenv("DB_NAME", "cropwatch"),
+            "USER": parsed.username or os.getenv("DB_USER", "postgres"),
+            "PASSWORD": parsed.password or os.getenv("DB_PASSWORD", ""),
+            "HOST": parsed.hostname or os.getenv("DB_HOST", "localhost"),
+            "PORT": parsed.port or os.getenv("DB_PORT", "5432"),
+        }
     }
-}
+elif os.getenv("USE_POSTGRES", "").lower() in ("1", "true", "yes"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME", "cropwatch"),
+            "USER": os.getenv("DB_USER", "postgres"),
+            "PASSWORD": os.getenv("DB_PASSWORD", ""),
+            "HOST": os.getenv("DB_HOST", "localhost"),
+            "PORT": os.getenv("DB_PORT", "5432"),
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -62,7 +90,10 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'intelligence' / 'static']
+STATICFILES_DIRS = [
+    BASE_DIR / 'intelligence' / 'static',
+    BASE_DIR / 'frontend' / 'dist',
+]
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 MAILERS = {
