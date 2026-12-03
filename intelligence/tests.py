@@ -42,10 +42,10 @@ class CropWatchApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Field.objects.count(), 0)
 
-    def test_demo_seed_creates_four_reports_and_cluster(self):
+    def test_demo_seed_creates_twelve_reports_and_cluster(self):
         response = self.client.post(reverse("seed_demo"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(FarmerReport.objects.filter(is_demo=True).count(), 4)
+        self.assertEqual(FarmerReport.objects.filter(is_demo=True).count(), 12)
         self.assertEqual(OutbreakCluster.objects.filter(is_demo=True).count(), 1)
 
     def test_registration_creates_authenticated_user(self):
