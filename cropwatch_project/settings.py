@@ -65,21 +65,21 @@ MIDDLEWARE = [
 CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
+    "https://cropwatch-frontend.onrender.com",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
 
-render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
-
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
-    "https://cropwatch-prtj.onrender.com",
     "https://cropwatch-frontend.onrender.com",
 ]
 
-if render_url:
-    CSRF_TRUSTED_ORIGINS.append(render_url)
+CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = False
+CSRF_USE_SESSIONS = False
 
 # --------------------------------------------------
 # URL CONFIGURATION
@@ -185,7 +185,6 @@ STATIC_URL = '/static/'
 
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Vite production build directory
 vite_dist = BASE_DIR / 'frontend' / 'dist'
 
 STATICFILES_DIRS = []
