@@ -30,5 +30,6 @@ urlpatterns = [
     path("api/reports/<int:report_id>/review/", views.review_report, name="review_report"),
     path("api/demo/seed/", views.seed_demo, name="seed_demo"),
     path("api/demo/clear/", views.clear_demo, name = "clear_demo"),
+    path("api/demo/status/", views.demo_status, name="demo_status"),
     re_path(r"^(?:app(?:/.*)?|login/?|signup/?|forgot-password/?|)$", views.react_app, name="react_app"),
 ]

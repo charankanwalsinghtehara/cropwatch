@@ -892,56 +892,26 @@ def clear_demo(request):
 
 @require_http_methods(["POST"])
 def seed_demo(request):
-    now = timezone.now()
-    FarmerReport.objects.filter(is_demo=True).delete()
-    Field.objects.filter(field_name__startswith="Demo Wheat Field ").delete()
-    OutbreakCluster.objects.filter(is_demo=True).delete()
-    Notification.objects.filter(is_demo=True).delete()
+    from django.core.management import call_command
+    call_command("seed_cropwatch_demo")
+    cluster = OutbreakCluster.objects.filter(is_demo=True).order_by("-created_at").first()
+    return JsonResponse({
+        "status": "demo scenario seeded",
+        "cluster_id": cluster.id if cluster else None,
+        "demo_location": "Greenfield Agriculture Village, Punjab",
+        "synthetic_profile_count": FarmerProfile.objects.filter(is_demo=True).count(),
+    })
 
-    base = [(30.7046, 76.7179), (30.7053, 76.7191), (30.7038, 76.7200), (30.7062, 76.7185)]
-    for i, (lat, lon) in enumerate(base):
-        ring = [
-            [lon - 0.0025, lat - 0.002],
-            [lon + 0.003, lat - 0.002],
-            [lon + 0.003, lat + 0.002],
-            [lon - 0.0025, lat + 0.002],
-            [lon - 0.0025, lat - 0.002],
-        ]
-        field = Field.objects.create(field_name=f"Demo Wheat Field {i + 1}", crop_type="Wheat",
-                                     boundary_geojson={"type": "Polygon", "coordinates": [ring]},
-                                     calculated_area=round(polygon_area_hectares(ring), 4), area_unit="ha")
-        report = FarmerReport.objects.create(
-            is_anonymous=True, farmer_name="Demo Farmer", crop_type="Wheat",
-            suspected_issue="Yellow Rust", symptoms="Yellow-orange pustules and leaf streaking",
-            severity=["low", "moderate", "elevated", "high"][i],
-            description="Demonstration report. Symptoms are suspected, not confirmed.",
-            latitude=lat, longitude=lon, associated_field=field,
-            verification_status="potential" if i > 1 else "reported", is_demo=True,
-        )
-        report.created_at = now - timedelta(hours=72 - i * 18)
-        report.save(update_fields=["created_at"])
 
-    cluster = OutbreakCluster.objects.create(
-        crop_type="Wheat", suspected_issue="Yellow Rust", latitude=30.7049,
-        longitude=76.7189, report_count=4, radius_km=2,
-        status="potential", is_demo=True,
-    )
-    Notification.objects.create(title="DEMO: Potential nearby cluster",
-        message="A simulated Wheat Yellow Rust awareness cluster is available for demonstration.",
-        notification_type="cluster", is_demo=True, cluster=cluster)
-    for guidance in [
-        ("Wheat", "Yellow Rust",
-         "Yellow-orange pustules may appear on leaves. This is reported guidance, not a diagnosis.",
-         "Keep field records and monitor nearby susceptible plants.",
-         "Use local extension advice to confirm the issue and discuss management.",
-         "Consult local agricultural extension officer; no pesticide dosage is provided.",
-         "General reference - expert review unavailable",
-         "Consulte local agricultural extension"),
-    ]:
-        CropGuidance.objects.get_or_create(crop_type=guidance[0], pest_or_disease=guidance[1],
-                                           defaults={"symptoms_summary": guidance[2], "prevention": guidance[3],
-                                                     "monitoring": guidance[4], "treatment_guidance": guidance[5],
-                                                     "verification_status": guidance[6], "source": guidance[7]})
-    return JsonResponse({"status": "demo scenario seeded", "cluster_id": cluster.id})
+def demo_status(request):
+    cluster = OutbreakCluster.objects.filter(is_demo=True).order_by("-created_at").first()
+    return JsonResponse({
+        "demo_active": cluster is not None,
+        "demo_location": "Greenfield Agriculture Village, Punjab",
+        "synthetic_reports": FarmerReport.objects.filter(is_demo=True).count(),
+        "synthetic_fields": Field.objects.filter(is_demo=True).count(),
+        "synthetic_profiles": FarmerProfile.objects.filter(is_demo=True).count(),
+        "cluster_id": cluster.id if cluster else None,
+    })
 
 # Create your views here.
