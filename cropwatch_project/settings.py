@@ -74,6 +74,8 @@ render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
+    "https://cropwatch-prtj.onrender.com",
+    "https://cropwatch-frontend.onrender.com",
 ]
 
 if render_url:
