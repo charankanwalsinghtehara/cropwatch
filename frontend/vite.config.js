@@ -1,10 +1,14 @@
+
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: command === 'build' ? '/static/' : '/',
+
+  // Render Static Site serves assets from the root
+  base: '/',
+
   server: {
     port: 5173,
     proxy: {
@@ -12,5 +16,9 @@ export default defineConfig(({ command }) => ({
       '/media': 'http://127.0.0.1:8000',
     },
   },
-  build: { outDir: 'dist', assetsDir: 'assets' },
-}))
+
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+  },
+})
