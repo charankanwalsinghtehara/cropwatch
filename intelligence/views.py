@@ -14,7 +14,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
 from PIL import Image
 from django.core.exceptions import ValidationError
-
+from django.views.decorators.csrf import ensure_csrf_cookie
 from .models import (
     Field, FarmerReport, ReportPhoto, ReportVoiceNote,
     OutbreakCluster, Notification, CropGuidance, FarmerProfile,
