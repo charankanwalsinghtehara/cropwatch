@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, Polygon, Circle, Popup, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
-import 'leaflet-draw'
 import 'leaflet.heat'
+import '@geoman-io/leaflet-geoman-free'
 import { Bell, Camera, ChevronRight, CircleGauge, LayoutDashboard, LogOut, Map as MapIcon, Menu, Mic, Radar, ScanLine, Satellite, ShieldCheck, Sprout, Square, UserRound, Volume2, X } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -143,9 +143,84 @@ function ReportPage(){
   </form></div></section>
 }
 
-function FarmsPage(){const [fields,setFields]=useState([]),[boundary,setBoundary]=useState(null),[form,setForm]=useState({field_name:'',crop_type:'Wheat',sowing_date:'',irrigation:''});async function load(){const r=await api.get('/api/fields/');setFields(r.data.fields||[])}useEffect(()=>{load()},[]);async function submit(e){e.preventDefault();if(!boundary){alert('Draw a field boundary first');return}try{await api.post('/api/fields/',{...form,boundary});setBoundary(null);await load()}catch(err){alert(err.response?.data?.error||'Could not save field')}}async function remove(id){if(confirm('Delete this field?')){await api.delete(`/api/fields/${id}/`);await load()}}return <section className="page"><PageHeader eyebrow="GEOSPATIAL RECORD" title="My farms"/><div className="farms-grid"><div className="panel-card"><FieldDrawMap onBoundary={setBoundary}/></div><form className="panel-card" onSubmit={submit}><h3>Add a farm</h3><label>Farm name<input value={form.field_name} onChange={e=>setForm({...form,field_name:e.target.value})} required/></label><label>Crop<select value={form.crop_type} onChange={e=>setForm({...form,crop_type:e.target.value})}><option>Wheat</option><option>Rice</option><option>Maize</option><option>Cotton</option></select></label><label>Sowing date<input type="date" value={form.sowing_date} onChange={e=>setForm({...form,sowing_date:e.target.value})}/></label><label>Irrigation<select value={form.irrigation} onChange={e=>setForm({...form,irrigation:e.target.value})}><option value="">Not specified</option><option>Canal</option><option>Drip</option><option>Sprinkler</option><option>Rain-fed</option></select></label><button className="button primary full">Save boundary</button></form></div><div className="field-list">{fields.map(f=><article key={f.id}><div><b>{f.field_name}</b><p>{f.crop_type} · approx. {f.area_hectares} ha · {f.farm_id}</p></div><button onClick={()=>remove(f.id)}>Delete</button></article>)}</div></section>}
+function FarmsPage(){
+  const [fields,setFields]=useState([]),[boundary,setBoundary]=useState(null),[status,setStatus]=useState('')
+  const [form,setForm]=useState({field_name:'',crop_type:'Wheat',sowing_date:'',irrigation:''})
+  async function load(){try{const r=await api.get('/api/fields/');setFields(r.data.fields||[])}catch{setStatus('Could not load saved fields')}}
+  useEffect(()=>{load()},[])
+  function onBoundary(value){setBoundary(value);setStatus(value?'Field boundary drawn — ready to save':'Boundary removed')}
+  async function submit(e){
+    e.preventDefault()
+    if(!boundary){setStatus('Draw a field boundary before saving');return}
+    try{await api.post('/api/fields/',{...form,boundary});setBoundary(null);setStatus('Field boundary saved successfully');setForm({field_name:'',crop_type:'Wheat',sowing_date:'',irrigation:''});await load()}
+    catch(err){setStatus(err.response?.data?.error||'Could not save field')}
+  }
+  async function remove(id){if(confirm('Delete this field?')){try{await api.delete(`/api/fields/${id}/`);await load();setStatus('Field deleted')}catch{setStatus('Could not delete field')}}}
+  return <section className="page">
+    <PageHeader eyebrow="GEOSPATIAL RECORD" title="My farms"/>
+    <div className="farms-grid">
+      <div className="panel-card"><FieldDrawMap onBoundary={onBoundary}/></div>
+      <form className="panel-card" onSubmit={submit}>
+        <h3>Add a farm</h3>
+        <label>Farm name<input value={form.field_name} onChange={e=>setForm({...form,field_name:e.target.value})} required/></label>
+        <label>Crop<select value={form.crop_type} onChange={e=>setForm({...form,crop_type:e.target.value})}><option>Wheat</option><option>Rice</option><option>Maize</option><option>Cotton</option></select></label>
+        <label>Sowing date<input type="date" value={form.sowing_date} onChange={e=>setForm({...form,sowing_date:e.target.value})}/></label>
+        <label>Irrigation<select value={form.irrigation} onChange={e=>setForm({...form,irrigation:e.target.value})}><option value="">Not specified</option><option>Canal</option><option>Drip</option><option>Sprinkler</option><option>Rain-fed</option></select></label>
+        {status&&<p className={status.toLowerCase().includes('could not')||status.toLowerCase().includes('before')||status.toLowerCase().includes('couldn')?'form-error':'form-success'}>{status}</p>}
+        <button className="button primary full">Save boundary</button>
+      </form>
+    </div>
+    <div className="field-list">{fields.map(f=><article key={f.id}><div><b>{f.field_name}</b><p>{f.crop_type} · approx. {f.area_hectares} ha · {f.farm_id}</p></div><button onClick={()=>remove(f.id)}>Delete</button></article>)}</div>
+  </section>
+}
 
-function FieldDrawMap({onBoundary}){function DrawControls(){const map=useMap();useEffect(()=>{const drawn=new L.FeatureGroup();map.addLayer(drawn);const control=new L.Control.Draw({draw:{polyline:false,circle:false,rectangle:false,circlemarker:false,marker:false},edit:{featureGroup:drawn}});map.addControl(control);function created(e){drawn.clearLayers();drawn.addLayer(e.layer);onBoundary(e.layer.toGeoJSON().geometry)}map.on(L.Draw.Event.CREATED,created);return()=>{map.off(L.Draw.Event.CREATED,created);map.removeControl(control);map.removeLayer(drawn)}},[map,onBoundary]);return null}return <MapContainer center={[30.7049,76.7189]} zoom={14}><TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/><DrawControls/></MapContainer>}
+function FieldDrawMap({onBoundary}) {
+  function DrawControls() {
+    const map=useMap()
+    useEffect(()=>{
+      if(!map.pm) return
+      map.pm.addControls({
+        position:'topleft',
+        drawMarker:false,
+        drawCircleMarker:false,
+        drawPolyline:false,
+        drawRectangle:false,
+        drawCircle:false,
+        drawText:false,
+        drawPolygon:true,
+        editMode:true,
+        dragMode:false,
+        cutPolygon:false,
+        rotateMode:false,
+        removalMode:true,
+      })
+      function created(e) {
+        map.pm.getGeomanLayers().forEach(layer=>{
+          if(layer !== e.layer) map.removeLayer(layer)
+        })
+        onBoundary(e.layer.toGeoJSON().geometry)
+      }
+      function edited() {
+        const layer=map.pm.getGeomanLayers()[0]
+        if(layer) onBoundary(layer.toGeoJSON().geometry)
+      }
+      map.on('pm:create',created)
+      map.on('pm:edit',edited)
+      map.on('pm:remove',()=>onBoundary(null))
+      return ()=>{
+        map.off('pm:create',created)
+        map.off('pm:edit',edited)
+        map.off('pm:remove')
+        if(map.pm) map.pm.removeControls()
+      }
+    },[map,onBoundary])
+    return null
+  }
+  return <MapContainer center={[30.7049,76.7189]} zoom={14} scrollWheelZoom>
+    <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+    <DrawControls/>
+  </MapContainer>
+}
 
 function ScanPage(){
   const [fields,setFields]=useState([]),[preview,setPreview]=useState(''),[result,setResult]=useState(null),[history,setHistory]=useState([]),[error,setError]=useState(''),[phase,setPhase]=useState('')
@@ -208,7 +283,52 @@ function ScanPage(){
 
 function VoicePage(){const [text,setText]=useState(''),[language,setLanguage]=useState('en-IN'),[status,setStatus]=useState('Microphone support depends on browser');function listen(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){setStatus('Speech recognition unavailable');return}const r=new R();r.lang=language;r.interimResults=true;r.onstart=()=>setStatus('Listening...');r.onresult=e=>setText([...e.results].map(x=>x[0].transcript).join(' '));r.onerror=e=>setStatus(`Recognition stopped: ${e.error}`);r.start()}function speak(){if(!text||!window.speechSynthesis){setStatus('Enter text to read aloud');return}speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text))}return <section className="page"><div className="voice-shell"><div className="voice-orb"><Mic/></div><p className="eyebrow">VOICE ASSISTANT</p><h2>Talk to CropWatch</h2><label>Recognition language<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="pa-IN">Punjabi</option></select></label><textarea value={text} onChange={e=>setText(e.target.value)} rows="5"/><p className="muted">{status}</p><div className="voice-actions"><button className="button primary" onClick={listen}><Mic/> Listen</button><button className="button ghost" onClick={speak}><Volume2/> Read text</button></div></div></section>}
 
-function SatellitePage(){const [fields,setFields]=useState([]),[field,setField]=useState(null),[notice,setNotice]=useState('Satellite imagery unavailable');useEffect(()=>{api.get('/api/fields/').then(r=>setFields(r.data.fields||[])).catch(()=>{})},[]);async function select(id){setField(fields.find(f=>String(f.id)===id)||null);if(id){const r=await api.get(`/api/satellite/${id}/`);setNotice(r.data.notice)}}return <section className="page"><PageHeader eyebrow="SATELLITE FIELD INTELLIGENCE" title="Vegetation monitoring"/><div className="satellite-grid"><div className="globe-card"><div className="globe"/><span>FIELD VIEW</span></div><article className="panel-card"><label>Select field<select onChange={e=>select(e.target.value)}><option value="">Select a field</option>{fields.map(f=><option key={f.id} value={f.id}>{f.field_name}</option>)}</select></label><h3>{field?.field_name||'No field selected'}</h3><p className="muted">{notice}</p><p className="muted">NDVI measures vegetation greenness, not disease.</p></article></div></section>}
+function SatellitePage(){
+  const [fields,setFields]=useState([]),[field,setField]=useState(null),[detail,setDetail]=useState(null),[notice,setNotice]=useState('Select a field to view its satellite imagery.')
+  const [tileError,setTileError]=useState(false)
+  useEffect(()=>{api.get('/api/fields/').then(r=>setFields(r.data.fields||[])).catch(()=>{})},[])
+  async function select(id){
+    const selected=fields.find(f=>String(f.id)===id)||null
+    setField(selected)
+    setTileError(false)
+    if(!selected){setDetail(null);setNotice('Select a field to view its satellite imagery.');return}
+    try{
+      const r=await api.get(`/api/satellite/${id}/`)
+      setDetail(r.data)
+      setNotice(r.data.notice)
+    }catch{
+      setDetail(null)
+      setNotice('Satellite information could not be loaded.')
+    }
+  }
+  const center=field?.boundary?.coordinates?.[0]?.[0]
+    ? [field.boundary.coordinates[0][0][1],field.boundary.coordinates[0][0][0]]
+    : [30.7049,76.7189]
+  const tileUrl=detail?.tile_url
+  return <section className="page">
+    <PageHeader eyebrow="SATELLITE FIELD INTELLIGENCE" title="Vegetation monitoring"/>
+    <div className="satellite-grid">
+      <div className="satellite-map-card">
+        {tileError&&<div className="tile-error">Satellite imagery tiles could not load. The field boundary and details remain available.</div>}
+        <MapContainer center={center} zoom={field?17:13} scrollWheelZoom>
+          {tileUrl
+            ? <TileLayer attribution={detail.provider||'Satellite imagery provider'} url={tileUrl} eventHandlers={{tileerror:()=>setTileError(true),load:()=>setTileError(false)}}/>
+            : <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>}
+          {field?.boundary?.coordinates&&<Polygon positions={field.boundary.coordinates[0].map(p=>[p[1],p[0]])} pathOptions={{color:'#39FF88',weight:3,fillOpacity:.08}}/>}
+        </MapContainer>
+      </div>
+      <article className="panel-card">
+        <label>Select field<select onChange={e=>select(e.target.value)} value={field?.id||''}><option value="">Select a field</option>{fields.map(f=><option key={f.id} value={f.id}>{f.field_name}</option>)}</select></label>
+        <h3>{field?.field_name||'No field selected'}</h3>
+        {field&&<p className="muted">{field.crop_type||'Crop not specified'} · approx. {field.area_hectares} ha</p>}
+        <p className="muted">{notice}</p>
+        {detail?.observations?.length===0&&<p className="muted">Historical processed observations: unavailable. No synthetic NDVI values are shown.</p>}
+        {detail?.provider&&<p className="muted">Imagery provider: {detail.provider}</p>}
+        <p className="muted">NDVI requires processed Sentinel-2 or equivalent bands. It measures vegetation greenness and does not directly diagnose disease.</p>
+      </article>
+    </div>
+  </section>
+}
 
 function NotificationsPage(){const [items,setItems]=useState([]);useEffect(()=>{api.get('/api/notifications/').then(r=>setItems(r.data.notifications||[])).catch(()=>{})},[]);return <section className="page"><PageHeader eyebrow="NOTIFICATION CENTRE" title="Community alerts"/>{items.length?<div className="notification-list">{items.map(n=><article key={n.id} className="notification"><span className={n.is_demo?'demo':'real'}>{n.is_demo?'DEMO':'IN-APP'}</span><div><b>{n.title}</b><p>{n.message}</p><small>{new Date(n.created_at).toLocaleString()}</small></div></article>)}</div>:<Empty text="No notifications have been recorded."/>}</section>}
 

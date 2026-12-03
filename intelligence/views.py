@@ -730,6 +730,13 @@ def agriculture_pest_detail(request, pest_id):
 def satellite_api(request, field_id):
     field = get_object_or_404(Field, id=field_id)
     observations = SatelliteObservation.objects.filter(field=field).order_by("-observation_date")
+    import os
+    tile_url = os.getenv(
+        "SATELLITE_TILE_URL",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    )
+    provider = os.getenv("SATELLITE_PROVIDER", "Esri World Imagery")
+    satellite_available = bool(tile_url)
     return JsonResponse({
         "field": {
             "id": field.id,
@@ -748,7 +755,10 @@ def satellite_api(request, field_id):
             "source": o.source,
             "result": o.result_json,
         } for o in observations],
-        "notice": "Satellite imagery is unavailable because no imagery integration is configured. No synthetic NDVI or observation values are presented.",
+        "satellite_available": satellite_available,
+        "tile_url": tile_url,
+        "provider": provider,
+        "notice": "Map imagery is available from the configured tile provider. Historical NDVI and Sentinel-2 processing are not configured; no synthetic NDVI values are presented.",
     })
 
 

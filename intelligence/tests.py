@@ -93,7 +93,7 @@ class CropWatchApiTests(TestCase):
         response = self.client.post(reverse("crop_scans_api"), {"crop_type": "Wheat"})
         self.assertEqual(response.status_code, 400)
 
-    def test_satellite_endpoint_honestly_reports_unavailable(self):
+    def test_satellite_endpoint_reports_tile_availability_and_honest_ndvi_status(self):
         field = Field.objects.create(
             field_name="Sat field",
             crop_type="Wheat",
@@ -101,7 +101,8 @@ class CropWatchApiTests(TestCase):
         )
         response = self.client.get(reverse("satellite_api", args=[field.id]))
         self.assertEqual(response.status_code, 200)
-        self.assertIn("unavailable", response.json()["notice"])
+        self.assertTrue(response.json()["satellite_available"])
+        self.assertIn("NDVI", response.json()["notice"])
 
     def test_ai_analyze_requires_authentication(self):
         response = self.client.post(reverse("ai_analyze"), {})
@@ -112,5 +113,29 @@ class CropWatchApiTests(TestCase):
         self.client.force_login(User.objects.create_user("aiuser", password="secure-password"))
         response = self.client.post(reverse("ai_analyze"), {})
         self.assertEqual(response.status_code, 400)
+
+    def test_field_polygon_persists(self):
+        response = self.client.post(
+            reverse("fields_api"),
+            data={
+                "field_name": "North Plot",
+                "crop_type": "Wheat",
+                "boundary": {"type": "Polygon", "coordinates": [[[76.7, 30.7], [76.71, 30.7], [76.71, 30.71], [76.7, 30.71], [76.7, 30.7]]]},
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Field.objects.count(), 1)
+
+    def test_satellite_endpoint_returns_configured_tile_provider(self):
+        field = Field.objects.create(
+            field_name="Satellite Plot",
+            crop_type="Wheat",
+            boundary_geojson={"type": "Polygon", "coordinates": [[[76.7, 30.7], [76.71, 30.7], [76.71, 30.71], [76.7, 30.7]]]},
+        )
+        response = self.client.get(reverse("satellite_api", args=[field.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["satellite_available"])
+        self.assertIn("tile_url", response.json())
 
 # Create your tests here.

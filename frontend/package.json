@@ -8,6 +8,7 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "^2.20.8",
     "axios": "^1.22.0",
     "framer-motion": "^14.14.0",
     "leaflet": "^1.9.4",

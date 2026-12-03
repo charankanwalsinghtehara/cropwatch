@@ -1,7 +1,10 @@
 import os
 from pathlib import Path
 from urllib.parse import urlparse
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = 'django-insecure-zci8%0x8h6xi(gm3x)a+(s_c+ng2j55*yl@rkkp*vg_jq#$1=4'
 DEBUG = True
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', '*']
