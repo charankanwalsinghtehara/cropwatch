@@ -18,10 +18,12 @@ SECRET_KEY = os.getenv(
 
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = os.getenv(
-    "ALLOWED_HOSTS",
-    "localhost,127.0.0.1,[::1]"
-).split(",")
+ALLOWED_HOSTS = [
+    "cropwatch-prtj.onrender.com",
+    "cropwatch-frontend.onrender.com",
+    "localhost",
+    "127.0.0.1",
+]
 
 # --------------------------------------------------
 # APPLICATIONS
